@@ -18,6 +18,8 @@ package poweraware
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/kubewharf/katalyst-core/pkg/agent/sysadvisor/plugin/poweraware/advisor"
@@ -28,12 +30,14 @@ import (
 	"github.com/kubewharf/katalyst-core/pkg/agent/sysadvisor/plugin/poweraware/reader"
 	"github.com/kubewharf/katalyst-core/pkg/config"
 	agentconf "github.com/kubewharf/katalyst-core/pkg/config/agent"
+	"github.com/kubewharf/katalyst-core/pkg/config/agent/dynamic"
 	"github.com/kubewharf/katalyst-core/pkg/config/agent/sysadvisor"
 	"github.com/kubewharf/katalyst-core/pkg/config/agent/sysadvisor/poweraware"
 	"github.com/kubewharf/katalyst-core/pkg/config/generic"
 	"github.com/kubewharf/katalyst-core/pkg/metaserver"
 	"github.com/kubewharf/katalyst-core/pkg/metaserver/agent"
 	"github.com/kubewharf/katalyst-core/pkg/metaserver/agent/node"
+	"github.com/kubewharf/katalyst-core/pkg/metaserver/kcc"
 	metricspool "github.com/kubewharf/katalyst-core/pkg/metrics/metrics-pool"
 )
 
@@ -51,6 +55,7 @@ func Test_powerAwarePlugin_Name(t *testing.T) {
 		MetaAgent: &agent.MetaAgent{
 			NodeFetcher: &stubNodeFetcher{},
 		},
+		ConfigurationManager: &kcc.DummyConfigurationManager{},
 	}
 	dummyPluginConf := poweraware.PowerAwarePluginConfiguration{
 		DryRun: expectedDryRun,
@@ -68,6 +73,7 @@ func Test_powerAwarePlugin_Name(t *testing.T) {
 		nil,
 		nil,
 		assess.NewPowerChangeAssessor(0, 0),
+		dynamic.NewDynamicAgentConfiguration(),
 	)
 	reconciler := advisor.NewReconciler(expectedDryRun,
 		dummyEmitterPool.GetDefaultMetricsEmitter(),
@@ -77,6 +83,7 @@ func Test_powerAwarePlugin_Name(t *testing.T) {
 	)
 
 	stubAdvisor := advisor.NewAdvisor(
+		nil,
 		expectedDryRun,
 		"foo",
 		evictor.NewNoopPodEvictor(),
@@ -154,6 +161,7 @@ func Test_powerAwarePlugin_Init(t *testing.T) {
 				nil,
 				nil,
 				assess.NewPowerChangeAssessor(0, 0),
+				dynamic.NewDynamicAgentConfiguration(),
 			)
 			reconciler := advisor.NewReconciler(false,
 				dummyEmitter,
@@ -164,7 +172,9 @@ func Test_powerAwarePlugin_Init(t *testing.T) {
 			p := powerAwarePlugin{
 				name:   tt.fields.name,
 				dryRun: tt.fields.dryRun,
-				advisor: advisor.NewAdvisor(false,
+				advisor: advisor.NewAdvisor(
+					nil,
+					false,
 					"bar",
 					evictor.NewNoopPodEvictor(),
 					dummyEmitter,
@@ -239,6 +249,7 @@ func TestNewPowerAwarePlugin(t *testing.T) {
 		MetaAgent: &agent.MetaAgent{
 			NodeFetcher: &stubNodeFetcher{},
 		},
+		ConfigurationManager: &kcc.DummyConfigurationManager{},
 	}
 	type args struct {
 		pluginName string
@@ -255,10 +266,24 @@ func TestNewPowerAwarePlugin(t *testing.T) {
 			name: "happy path",
 			args: args{
 				pluginName: "test",
-				conf: &config.Configuration{
-					GenericConfiguration: generic.NewGenericConfiguration(),
-					AgentConfiguration:   agentconf.NewAgentConfiguration(),
-				},
+				conf: func() *config.Configuration {
+					c := &config.Configuration{
+						GenericConfiguration: generic.NewGenericConfiguration(),
+						AgentConfiguration:   agentconf.NewAgentConfiguration(),
+					}
+					// Disable eviction server: unit tests have no valid socket path.
+					c.PowerAwarePluginConfiguration.DisablePowerPressureEvict = true
+					// Use a temp socket for the capper server.
+					tmpDir, err := os.MkdirTemp("", "pap-test-*")
+					if err == nil {
+						c.PowerAwarePluginConfiguration.PowerCappingAdvisorSocketAbsPath = filepath.Join(tmpDir, "capper.sock")
+					}
+					// Disable power capping via dynamic config.
+					conf := c.DynamicAgentConfiguration.GetDynamicConfiguration()
+					conf.DisablePowerCapping = true
+					c.DynamicAgentConfiguration.SetDynamicConfiguration(conf)
+					return c
+				}(),
 				metaServer: stubMetaServer,
 			},
 			wantErr: false,

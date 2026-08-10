@@ -26,6 +26,7 @@ import (
 	"github.com/kubewharf/katalyst-core/pkg/agent/sysadvisor/plugin/poweraware/evictor"
 	"github.com/kubewharf/katalyst-core/pkg/agent/sysadvisor/plugin/poweraware/reader"
 	"github.com/kubewharf/katalyst-core/pkg/agent/sysadvisor/plugin/poweraware/spec"
+	"github.com/kubewharf/katalyst-core/pkg/config/agent/dynamic"
 	"github.com/kubewharf/katalyst-core/pkg/metrics"
 	metricspool "github.com/kubewharf/katalyst-core/pkg/metrics/metrics-pool"
 )
@@ -58,7 +59,8 @@ func (dsr *dummyPowerReader) Cleanup() {
 
 type dummyPowerReconciler struct {
 	PowerReconciler
-	called bool
+	called      bool
+	resetCalled bool
 }
 
 type dummyPodEvictor struct {
@@ -99,6 +101,10 @@ func (d *dummyPowerCapper) Cap(ctx context.Context, targetWatts, currWatt int) {
 func (re *dummyPowerReconciler) Reconcile(ctx context.Context, desired *spec.PowerSpec, actual int) (bool, error) {
 	re.called = true
 	return false, nil
+}
+
+func (re *dummyPowerReconciler) OnDVFSReset() {
+	re.resetCalled = true
 }
 
 type ctxKey string
@@ -184,6 +190,43 @@ func Test_powerAwareAdvisor_run_abort_on_spec_fetcher_error(t *testing.T) {
 
 	if depPowerReader.calledGet {
 		t.Errorf("expected power reader not calledGet, got %v", depPowerReader.calledGet)
+	}
+}
+
+func Test_powerAwareAdvisor_run_resetsFreqCapWhenDisabled(t *testing.T) {
+	t.Parallel()
+
+	dynamicConf := dynamic.NewDynamicAgentConfiguration()
+	conf := dynamicConf.GetDynamicConfiguration()
+	conf.DisablePowerAdvisor = true
+	dynamicConf.SetDynamicConfiguration(conf)
+
+	depSpecFetcher := &dummySpecFetcher{}
+	depPowerReader := &dummyPowerReader{}
+	depPowerCapper := &dummyPowerCapper{}
+	depReconciler := &dummyPowerReconciler{}
+	advisor := powerAwareAdvisor{
+		dynamicConf: dynamicConf,
+		specFetcher: depSpecFetcher,
+		powerReader: depPowerReader,
+		powerCapper: depPowerCapper,
+		reconciler:  depReconciler,
+		inFreqCap:   true,
+	}
+
+	advisor.run(context.TODO())
+
+	if !depPowerCapper.resetCalled {
+		t.Error("expected power capper to reset")
+	}
+	if !depReconciler.resetCalled {
+		t.Error("expected reconciler to reset DVFS tracking")
+	}
+	if advisor.inFreqCap {
+		t.Error("expected frequency cap state to clear")
+	}
+	if depSpecFetcher.called || depPowerReader.calledGet || depReconciler.called {
+		t.Error("expected disabled advisor to skip spec fetching and reconciliation")
 	}
 }
 
