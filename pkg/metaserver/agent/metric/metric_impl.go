@@ -334,6 +334,20 @@ func (f *MetricsFetcherImpl) GetCPUMetric(coreID int, metricName string) (utilme
 	return f.checkMetricDataExpire(f.metricStore.GetCPUMetric(coreID, metricName))
 }
 
+func (f *MetricsFetcherImpl) GetGPUMetric(gpuUUID string, metricName string) (utilmetric.MetricData, error) {
+	return f.checkMetricDataExpire(f.metricStore.GetGPUMetric(gpuUUID, metricName))
+}
+
+func (f *MetricsFetcherImpl) GetGPUMetrics(metricName string) map[string]utilmetric.MetricData {
+	gpuMetrics := f.metricStore.GetGPUMetrics(metricName)
+	for gpuUUID, metric := range gpuMetrics {
+		if _, err := f.checkMetricDataExpire(metric, nil); err != nil {
+			delete(gpuMetrics, gpuUUID)
+		}
+	}
+	return gpuMetrics
+}
+
 func (f *MetricsFetcherImpl) GetContainerMetric(podUID, containerName, metricName string) (utilmetric.MetricData, error) {
 	return f.checkMetricDataExpire(f.metricStore.GetContainerMetric(podUID, containerName, metricName))
 }

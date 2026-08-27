@@ -31,6 +31,7 @@ import (
 	capserver "github.com/kubewharf/katalyst-core/pkg/agent/sysadvisor/plugin/poweraware/capper/server"
 	"github.com/kubewharf/katalyst-core/pkg/agent/sysadvisor/plugin/poweraware/evictor"
 	evictserver "github.com/kubewharf/katalyst-core/pkg/agent/sysadvisor/plugin/poweraware/evictor/server"
+	"github.com/kubewharf/katalyst-core/pkg/agent/sysadvisor/plugin/poweraware/nodetype"
 	"github.com/kubewharf/katalyst-core/pkg/agent/sysadvisor/plugin/poweraware/reader"
 	"github.com/kubewharf/katalyst-core/pkg/config"
 	"github.com/kubewharf/katalyst-core/pkg/config/agent/dynamic/crd"
@@ -77,9 +78,20 @@ func NewPowerAwarePlugin(
 	metaServer *metaserver.MetaServer,
 	_ metacache.MetaCache,
 ) (plugin.SysAdvisorPlugin, error) {
+	// cpu power management runs only on nodes without accelerators, such as gpu, npu or xpu;
+	// the accelerator label comes with node provisioning, so the node is told once on start
+	isAcceleratorNode, accelerator, err := nodetype.IsAcceleratorNode(context.Background(), metaServer.NodeFetcher,
+		conf.PowerAwarePluginConfiguration.AcceleratorNodeLabelKey)
+	if err != nil {
+		// start as before, rather than leave a cpu node without power management
+		general.Warningf("pap: failed to tell whether node has accelerators, start anyway: %v", err)
+	} else if isAcceleratorNode {
+		general.Infof("pap: node has accelerator %s, not to start power aware plugin", accelerator)
+		return nil, nil
+	}
+
 	emitter := emitterPool.GetDefaultMetricsEmitter().WithTags(metricName)
 
-	var err error
 	var podEvictor evictor.PodEvictor
 	if conf.DisablePowerPressureEvict {
 		podEvictor = evictor.NewNoopPodEvictor()

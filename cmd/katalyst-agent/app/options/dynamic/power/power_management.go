@@ -24,9 +24,11 @@ import (
 
 // by default to keep backward compatible unless the default profile enables otherwise
 const (
-	defaultOptionDisablePowerAdvisor = false
-	defaultOptionDisablePowerCapping = false
-	defaultOptionPowerReductionRatio = 10
+	defaultOptionDisablePowerAdvisor      = false
+	defaultOptionDisablePowerCapping      = false
+	defaultOptionPowerReductionRatio      = 10
+	defaultOptionEnableGPUPowerManagement = false
+	defaultOptionCapStepPercent           = 2
 )
 
 type PowerOptions struct {
@@ -35,13 +37,21 @@ type PowerOptions struct {
 
 	// PowerReductionRatio is the percentage ratio the power usage is allowed to reduce
 	PowerReductionRatio int
+
+	// EnableGPUPowerManagement enables GPU power management on nodes with accelerators
+	EnableGPUPowerManagement bool
+
+	// CapStepPercent is the percentage of the power above budget GPU power capping cuts in each round
+	CapStepPercent int
 }
 
 func NewPowerOptions() *PowerOptions {
 	return &PowerOptions{
-		DisablePowerAdvisor: defaultOptionDisablePowerAdvisor,
-		DisablePowerCapping: defaultOptionDisablePowerCapping,
-		PowerReductionRatio: defaultOptionPowerReductionRatio,
+		DisablePowerAdvisor:      defaultOptionDisablePowerAdvisor,
+		DisablePowerCapping:      defaultOptionDisablePowerCapping,
+		PowerReductionRatio:      defaultOptionPowerReductionRatio,
+		EnableGPUPowerManagement: defaultOptionEnableGPUPowerManagement,
+		CapStepPercent:           defaultOptionCapStepPercent,
 	}
 }
 
@@ -50,11 +60,17 @@ func (o *PowerOptions) AddFlags(fss *cliflag.NamedFlagSets) {
 	fs.BoolVar(&o.DisablePowerCapping, "disable-power-capping", o.DisablePowerCapping, "disable power capping")
 	fs.BoolVar(&o.DisablePowerAdvisor, "disable-power-advisor", o.DisablePowerAdvisor, "disable power advisor")
 	fs.IntVar(&o.PowerReductionRatio, "power-reduction-ratio", o.PowerReductionRatio, "allowed power reduction percentage")
+	fs.BoolVar(&o.EnableGPUPowerManagement, "enable-gpu-power-management", o.EnableGPUPowerManagement,
+		"enable gpu power management on nodes with accelerators, where cpu power management never runs")
+	fs.IntVar(&o.CapStepPercent, "cap-step-percent", o.CapStepPercent,
+		"percentage of the power above budget to cut in each round of gpu power capping")
 }
 
 func (o *PowerOptions) ApplyTo(c *powerconf.PowerManagementConfiguration) error {
 	c.DisablePowerCapping = o.DisablePowerCapping
 	c.DisablePowerAdvisor = o.DisablePowerAdvisor
 	c.PowerReductionRatio = o.PowerReductionRatio
+	c.EnableGPUPowerManagement = o.EnableGPUPowerManagement
+	c.CapStepPercent = o.CapStepPercent
 	return nil
 }

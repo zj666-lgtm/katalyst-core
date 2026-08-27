@@ -27,9 +27,11 @@ import (
 func TestPowerOptions_ApplyTo(t *testing.T) {
 	t.Parallel()
 	type fields struct {
-		DisablePowerAdvisor bool
-		DisablePowerCapping bool
-		PowerReductionRatio int
+		DisablePowerAdvisor      bool
+		DisablePowerCapping      bool
+		PowerReductionRatio      int
+		EnableGPUPowerManagement bool
+		CapStepPercent           int
 	}
 	type args struct {
 		c *powerconf.PowerManagementConfiguration
@@ -43,9 +45,11 @@ func TestPowerOptions_ApplyTo(t *testing.T) {
 		{
 			name: "happy path",
 			fields: fields{
-				DisablePowerAdvisor: false,
-				DisablePowerCapping: false,
-				PowerReductionRatio: 11,
+				DisablePowerAdvisor:      false,
+				DisablePowerCapping:      false,
+				PowerReductionRatio:      11,
+				EnableGPUPowerManagement: true,
+				CapStepPercent:           5,
 			},
 			args: args{
 				c: &powerconf.PowerManagementConfiguration{
@@ -62,9 +66,11 @@ func TestPowerOptions_ApplyTo(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			o := &PowerOptions{
-				DisablePowerAdvisor: tt.fields.DisablePowerAdvisor,
-				DisablePowerCapping: tt.fields.DisablePowerCapping,
-				PowerReductionRatio: tt.fields.PowerReductionRatio,
+				DisablePowerAdvisor:      tt.fields.DisablePowerAdvisor,
+				DisablePowerCapping:      tt.fields.DisablePowerCapping,
+				PowerReductionRatio:      tt.fields.PowerReductionRatio,
+				EnableGPUPowerManagement: tt.fields.EnableGPUPowerManagement,
+				CapStepPercent:           tt.fields.CapStepPercent,
 			}
 			if err := o.ApplyTo(tt.args.c); (err != nil) != tt.wantErr {
 				t.Errorf("ApplyTo() error = %v, wantErr %v", err, tt.wantErr)
@@ -72,6 +78,8 @@ func TestPowerOptions_ApplyTo(t *testing.T) {
 			assert.Equal(t, tt.fields.DisablePowerCapping, tt.args.c.DisablePowerCapping)
 			assert.Equal(t, tt.fields.DisablePowerAdvisor, tt.args.c.DisablePowerAdvisor)
 			assert.Equal(t, tt.fields.PowerReductionRatio, tt.args.c.PowerReductionRatio)
+			assert.Equal(t, tt.fields.EnableGPUPowerManagement, tt.args.c.EnableGPUPowerManagement)
+			assert.Equal(t, tt.fields.CapStepPercent, tt.args.c.CapStepPercent)
 		})
 	}
 }

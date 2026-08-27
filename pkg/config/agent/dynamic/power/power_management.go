@@ -24,15 +24,24 @@ import (
 )
 
 const (
-	DefaultDisablePowerAdvisor = true
-	DefaultDisablePowerCapping = true
-	DefaultPowerReductionRatio = 10
+	DefaultDisablePowerAdvisor      = true
+	DefaultDisablePowerCapping      = true
+	DefaultPowerReductionRatio      = 10
+	DefaultEnableGPUPowerManagement = false
+	DefaultCapStepPercent           = 2
 )
 
 type PowerManagementConfiguration struct {
 	DisablePowerAdvisor bool
 	DisablePowerCapping bool
 	PowerReductionRatio int
+
+	// EnableGPUPowerManagement enables GPU power management on nodes with accelerators. Which one of CPU and
+	// GPU power management may run is told by the node: CPU on nodes without accelerators, GPU on the others.
+	// DisablePowerAdvisor, DisablePowerCapping and PowerReductionRatio apply to whichever one runs.
+	EnableGPUPowerManagement bool
+	// CapStepPercent is the percentage of the power above budget GPU power capping cuts in each round
+	CapStepPercent int
 }
 
 func NewPowerManagementConfiguration() *PowerManagementConfiguration {
@@ -41,9 +50,11 @@ func NewPowerManagementConfiguration() *PowerManagementConfiguration {
 	// and later updated by KCC dynamic config. They only take effect when Configuration
 	// is constructed directly without going through the CLI path (e.g., in unit tests).
 	return &PowerManagementConfiguration{
-		DisablePowerAdvisor: DefaultDisablePowerAdvisor,
-		PowerReductionRatio: DefaultPowerReductionRatio,
-		DisablePowerCapping: DefaultDisablePowerCapping,
+		DisablePowerAdvisor:      DefaultDisablePowerAdvisor,
+		PowerReductionRatio:      DefaultPowerReductionRatio,
+		DisablePowerCapping:      DefaultDisablePowerCapping,
+		EnableGPUPowerManagement: DefaultEnableGPUPowerManagement,
+		CapStepPercent:           DefaultCapStepPercent,
 	}
 }
 
@@ -61,6 +72,12 @@ func (c *PowerManagementConfiguration) ApplyConfiguration(conf *crd.DynamicConfi
 	}
 	if disablePowerCapping := pmc.Spec.Config.DisablePowerCapping; disablePowerCapping != nil {
 		c.DisablePowerCapping = *disablePowerCapping
+	}
+	if enableGPUPowerManagement := pmc.Spec.Config.EnableGPUPowerManagement; enableGPUPowerManagement != nil {
+		c.EnableGPUPowerManagement = *enableGPUPowerManagement
+	}
+	if capStepPercent := pmc.Spec.Config.CapStepPercent; capStepPercent != nil {
+		c.CapStepPercent = int(*capStepPercent)
 	}
 
 	if klog.V(6).Enabled() {

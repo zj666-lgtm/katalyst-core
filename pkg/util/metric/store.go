@@ -46,6 +46,7 @@ type MetricStore struct {
 	deviceMetricMap           map[string]map[string]MetricData                    // map[deviceName]map[metricName]data
 	networkMetricMap          map[string]map[string]MetricData                    // map[networkName]map[metricName]data
 	cpuMetricMap              map[int]map[string]MetricData                       // map[cpuID]map[metricName]data
+	gpuMetricMap              map[string]map[string]MetricData                    // map[gpuUUID]map[metricName]data
 	podContainerMetricMap     map[string]map[string]map[string]MetricData         // map[podUID]map[containerName]map[metricName]data
 	podContainerNumaMetricMap map[string]map[string]map[int]map[string]MetricData // map[podUID]map[containerName]map[numaID]map[metricName]data
 	podVolumeMetricMap        map[string]map[string]map[string]MetricData         // map[podUID]map[volumeName]map[metricName]data
@@ -61,6 +62,7 @@ func NewMetricStore() *MetricStore {
 		deviceMetricMap:           make(map[string]map[string]MetricData),
 		networkMetricMap:          make(map[string]map[string]MetricData),
 		cpuMetricMap:              make(map[int]map[string]MetricData),
+		gpuMetricMap:              make(map[string]map[string]MetricData),
 		podContainerMetricMap:     make(map[string]map[string]map[string]MetricData),
 		podContainerNumaMetricMap: make(map[string]map[string]map[int]map[string]MetricData),
 		podVolumeMetricMap:        make(map[string]map[string]map[string]MetricData),
@@ -122,6 +124,15 @@ func (c *MetricStore) SetCPUMetric(cpuID int, metricName string, data MetricData
 		c.cpuMetricMap[cpuID] = make(map[string]MetricData)
 	}
 	c.cpuMetricMap[cpuID][metricName] = data
+}
+
+func (c *MetricStore) SetGPUMetric(gpuUUID string, metricName string, data MetricData) {
+	c.mutex.Lock()
+	defer c.mutex.Unlock()
+	if _, ok := c.gpuMetricMap[gpuUUID]; !ok {
+		c.gpuMetricMap[gpuUUID] = make(map[string]MetricData)
+	}
+	c.gpuMetricMap[gpuUUID][metricName] = data
 }
 
 func (c *MetricStore) SetContainerMetric(podUID, containerName, metricName string, data MetricData) {
@@ -230,6 +241,32 @@ func (c *MetricStore) GetCPUMetric(coreID int, metricName string) (MetricData, e
 		}
 	}
 	return MetricData{}, errors.New(fmt.Sprintf("[MetricStore] empty map, metric=%v, coreID=%v", metricName, coreID))
+}
+
+func (c *MetricStore) GetGPUMetric(gpuUUID string, metricName string) (MetricData, error) {
+	c.mutex.RLock()
+	defer c.mutex.RUnlock()
+	if c.gpuMetricMap[gpuUUID] != nil {
+		if data, ok := c.gpuMetricMap[gpuUUID][metricName]; ok {
+			return data, nil
+		} else {
+			return MetricData{}, errors.New(fmt.Sprintf("[MetricStore] load value failed, metric=%v, gpuUUID=%v", metricName, gpuUUID))
+		}
+	}
+	return MetricData{}, errors.New(fmt.Sprintf("[MetricStore] empty map, metric=%v, gpuUUID=%v", metricName, gpuUUID))
+}
+
+// GetGPUMetrics gets the metric of all gpus having it, by gpu uuid.
+func (c *MetricStore) GetGPUMetrics(metricName string) map[string]MetricData {
+	c.mutex.RLock()
+	defer c.mutex.RUnlock()
+	res := make(map[string]MetricData)
+	for gpuUUID, metrics := range c.gpuMetricMap {
+		if data, ok := metrics[metricName]; ok {
+			res[gpuUUID] = data
+		}
+	}
+	return res
 }
 
 func (c *MetricStore) GetContainerMetric(podUID, containerName, metricName string) (MetricData, error) {

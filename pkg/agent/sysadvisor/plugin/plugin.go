@@ -45,6 +45,7 @@ func (d DummySysAdvisorPlugin) Init() error           { return nil }
 func (d DummySysAdvisorPlugin) Run(_ context.Context) {}
 
 // AdvisorPluginInitFunc is used to initialize a particular inter SysAdvisor plugin.
+// It returns a nil plugin when the plugin does not apply to the node, which is then skipped.
 type AdvisorPluginInitFunc func(pluginName string, conf *config.Configuration, extraConf interface{},
 	emitterPool metricspool.MetricsEmitterPool, metaServer *metaserver.MetaServer,
 	metaCache metacache.MetaCache) (SysAdvisorPlugin, error)

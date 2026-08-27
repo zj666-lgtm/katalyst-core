@@ -124,25 +124,29 @@ func (p *powerAwareAdvisor) cleanup() {
 	}
 }
 
-func (p *powerAwareAdvisor) run(ctx context.Context) {
-	if p.dynamicConf != nil && p.dynamicConf.GetDynamicConfiguration().DisablePowerCapping {
-		if p.inFreqCap {
-			p.inFreqCap = false
-			p.powerCapper.Reset()
-			p.reconciler.OnDVFSReset()
-			klog.V(6).Infof("pap: power capping is disabled, resetting DVFS and accumulated effects")
-		}
+// resetFreqCap lifts the frequency cap if any, dropping the accumulated dvfs effects along with it.
+func (p *powerAwareAdvisor) resetFreqCap(reason string) {
+	if !p.inFreqCap {
+		return
 	}
 
-	if p.dynamicConf != nil && p.dynamicConf.GetDynamicConfiguration().DisablePowerAdvisor {
-		if p.inFreqCap {
-			p.inFreqCap = false
-			p.powerCapper.Reset()
-			p.reconciler.OnDVFSReset()
-			klog.V(6).Infof("pap: power advisor is disabled, resetting DVFS and accumulated effects")
+	p.inFreqCap = false
+	p.powerCapper.Reset()
+	p.reconciler.OnDVFSReset()
+	klog.V(6).Infof("pap: %s, resetting DVFS and accumulated effects", reason)
+}
+
+func (p *powerAwareAdvisor) run(ctx context.Context) {
+	if p.dynamicConf != nil {
+		conf := p.dynamicConf.GetDynamicConfiguration()
+		if conf.DisablePowerCapping {
+			p.resetFreqCap("power capping is disabled")
 		}
-		klog.V(6).Infof("pap: power advisor is disabled, skipping run")
-		return
+		if conf.DisablePowerAdvisor {
+			p.resetFreqCap("power advisor is disabled")
+			klog.V(6).Infof("pap: power advisor is disabled, skipping run")
+			return
+		}
 	}
 
 	powerSpec, err := p.specFetcher.GetPowerSpec(ctx)
@@ -156,11 +160,7 @@ func (p *powerAwareAdvisor) run(ctx context.Context) {
 
 	// remove power capping limit if any, on NONE alert and capping was involved
 	if powerSpec.Alert == spec.PowerAlertOK {
-		if p.inFreqCap {
-			p.inFreqCap = false
-			p.powerCapper.Reset()
-			p.reconciler.OnDVFSReset()
-		}
+		p.resetFreqCap("power alert is cleared")
 		return
 	}
 

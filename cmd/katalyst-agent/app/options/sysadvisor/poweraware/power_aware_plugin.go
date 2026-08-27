@@ -28,6 +28,7 @@ type PowerAwarePluginOptions struct {
 	PowerCappingAdvisorSocketAbsPath string
 	AnnotationKeyPrefix              string
 	DVFSIndication                   string
+	AcceleratorNodeLabelKey          string
 }
 
 func (p *PowerAwarePluginOptions) AddFlags(fss *cliflag.NamedFlagSets) {
@@ -37,6 +38,10 @@ func (p *PowerAwarePluginOptions) AddFlags(fss *cliflag.NamedFlagSets) {
 	fs.StringVar(&p.PowerCappingAdvisorSocketAbsPath, "power-capping-advisor-sock-abs-path", p.PowerCappingAdvisorSocketAbsPath, "absolute path of unix socket file for power capping advisor served in sys-advisor")
 	fs.StringVar(&p.AnnotationKeyPrefix, "power-aware-annotation-key-prefix", p.AnnotationKeyPrefix, "prefix of node annotation keys used by power aware plugin")
 	fs.StringVar(&p.DVFSIndication, "power-aware-dvfs-indication", p.DVFSIndication, "indication metric name of dvfs effect")
+	fs.StringVar(&p.AcceleratorNodeLabelKey, "power-aware-accelerator-node-label-key", p.AcceleratorNodeLabelKey,
+		"node label key marking nodes with accelerators (gpu, npu, xpu, etc.) once it has a value; "+
+			"cpu power management stays off such nodes and gpu power management runs only on them, "+
+			"and empty takes no node as one with accelerators")
 }
 
 func (p *PowerAwarePluginOptions) ApplyTo(o *poweraware.PowerAwarePluginConfiguration) error {
@@ -45,6 +50,7 @@ func (p *PowerAwarePluginOptions) ApplyTo(o *poweraware.PowerAwarePluginConfigur
 	o.PowerCappingAdvisorSocketAbsPath = p.PowerCappingAdvisorSocketAbsPath
 	o.AnnotationKeyPrefix = p.AnnotationKeyPrefix
 	o.DVFSIndication = p.DVFSIndication
+	o.AcceleratorNodeLabelKey = p.AcceleratorNodeLabelKey
 
 	return nil
 }
@@ -52,6 +58,7 @@ func (p *PowerAwarePluginOptions) ApplyTo(o *poweraware.PowerAwarePluginConfigur
 // NewPowerAwarePluginOptions creates a new Options with a default config.
 func NewPowerAwarePluginOptions() *PowerAwarePluginOptions {
 	return &PowerAwarePluginOptions{
-		DVFSIndication: poweraware.DVFSIndicationPower,
+		DVFSIndication:          poweraware.DVFSIndicationPower,
+		AcceleratorNodeLabelKey: poweraware.DefaultAcceleratorNodeLabelKey,
 	}
 }

@@ -77,6 +77,38 @@ func TestStore_SetAndGetCPUMetric(t *testing.T) {
 	assert.Error(t, err)
 }
 
+func TestStore_SetAndGetGPUMetric(t *testing.T) {
+	t.Parallel()
+
+	now := time.Now()
+
+	store := NewMetricStore()
+	store.SetGPUMetric("GPU-0", "test-metric-name", MetricData{Value: 1.0, Time: &now})
+	store.SetGPUMetric("GPU-1", "test-metric-name", MetricData{Value: 2.0, Time: &now})
+	store.SetGPUMetric("GPU-1", "test-other-metric-name", MetricData{Value: 3.0, Time: &now})
+	// gpu metrics are kept apart from the ones of other devices
+	store.SetDeviceMetric("GPU-2", "test-metric-name", MetricData{Value: 4.0, Time: &now})
+
+	value, err := store.GetGPUMetric("GPU-0", "test-metric-name")
+	assert.NoError(t, err)
+	assert.Equal(t, MetricData{Value: 1.0, Time: &now}, value)
+	_, err = store.GetGPUMetric("GPU-0", "test-not-exist")
+	assert.Error(t, err)
+	_, err = store.GetGPUMetric("GPU-2", "test-metric-name")
+	assert.Error(t, err)
+	_, err = store.GetDeviceMetric("GPU-0", "test-metric-name")
+	assert.Error(t, err)
+
+	assert.Equal(t, map[string]MetricData{
+		"GPU-0": {Value: 1.0, Time: &now},
+		"GPU-1": {Value: 2.0, Time: &now},
+	}, store.GetGPUMetrics("test-metric-name"))
+	assert.Equal(t, map[string]MetricData{
+		"GPU-1": {Value: 3.0, Time: &now},
+	}, store.GetGPUMetrics("test-other-metric-name"))
+	assert.Empty(t, store.GetGPUMetrics("test-not-exist"))
+}
+
 func TestStore_ContainerMetric(t *testing.T) {
 	t.Parallel()
 

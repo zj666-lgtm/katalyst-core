@@ -114,6 +114,20 @@ func (f *FakeMetricsFetcher) GetCPUMetric(coreID int, metricName string) (metric
 	return f.checkMetricDataExpire(f.metricStore.GetCPUMetric(coreID, metricName))
 }
 
+func (f *FakeMetricsFetcher) GetGPUMetric(gpuUUID string, metricName string) (metric.MetricData, error) {
+	return f.checkMetricDataExpire(f.metricStore.GetGPUMetric(gpuUUID, metricName))
+}
+
+func (f *FakeMetricsFetcher) GetGPUMetrics(metricName string) map[string]metric.MetricData {
+	gpuMetrics := f.metricStore.GetGPUMetrics(metricName)
+	for gpuUUID, metric := range gpuMetrics {
+		if _, err := f.checkMetricDataExpire(metric, nil); err != nil {
+			delete(gpuMetrics, gpuUUID)
+		}
+	}
+	return gpuMetrics
+}
+
 func (f *FakeMetricsFetcher) GetContainerMetric(podUID, containerName, metricName string) (metric.MetricData, error) {
 	return f.checkMetricDataExpire(f.metricStore.GetContainerMetric(podUID, containerName, metricName))
 }
@@ -147,6 +161,10 @@ func (f *FakeMetricsFetcher) SetNumaMetric(numaID int, metricName string, data m
 
 func (f *FakeMetricsFetcher) SetCPUMetric(cpu int, metricName string, data metric.MetricData) {
 	f.metricStore.SetCPUMetric(cpu, metricName, data)
+}
+
+func (f *FakeMetricsFetcher) SetGPUMetric(gpuUUID string, metricName string, data metric.MetricData) {
+	f.metricStore.SetGPUMetric(gpuUUID, metricName, data)
 }
 
 func (f *FakeMetricsFetcher) SetByStringIndex(metricName string, metricMap interface{}) {

@@ -49,6 +49,7 @@ func TestPowerManagementConfiguration_ApplyConfiguration(t *testing.T) {
 				DisablePowerAdvisor: DefaultDisablePowerAdvisor,
 				DisablePowerCapping: DefaultDisablePowerCapping,
 				PowerReductionRatio: DefaultPowerReductionRatio,
+				CapStepPercent:      DefaultCapStepPercent,
 			},
 		},
 		{
@@ -58,6 +59,7 @@ func TestPowerManagementConfiguration_ApplyConfiguration(t *testing.T) {
 				DisablePowerAdvisor: DefaultDisablePowerAdvisor,
 				DisablePowerCapping: DefaultDisablePowerCapping,
 				PowerReductionRatio: DefaultPowerReductionRatio,
+				CapStepPercent:      DefaultCapStepPercent,
 			},
 		},
 		{
@@ -69,6 +71,7 @@ func TestPowerManagementConfiguration_ApplyConfiguration(t *testing.T) {
 							DisablePowerAdvisor: boolPtr(false),
 							DisablePowerCapping: boolPtr(false),
 							PowerReductionRatio: int32Ptr(50),
+							CapStepPercent:      int32Ptr(10),
 						},
 					},
 				},
@@ -77,6 +80,7 @@ func TestPowerManagementConfiguration_ApplyConfiguration(t *testing.T) {
 				DisablePowerAdvisor: false,
 				DisablePowerCapping: false,
 				PowerReductionRatio: 50,
+				CapStepPercent:      10,
 			},
 		},
 		{
@@ -94,6 +98,28 @@ func TestPowerManagementConfiguration_ApplyConfiguration(t *testing.T) {
 				DisablePowerAdvisor: false,
 				DisablePowerCapping: DefaultDisablePowerCapping,
 				PowerReductionRatio: DefaultPowerReductionRatio,
+				CapStepPercent:      DefaultCapStepPercent,
+			},
+		},
+		{
+			name: "gpu power management enabled",
+			conf: &crd.DynamicConfigCRD{
+				PowerManagementConfiguration: &v1alpha1.PowerManagementConfiguration{
+					Spec: v1alpha1.PowerManagementConfigurationSpec{
+						Config: v1alpha1.PowerManagementConfig{
+							DisablePowerAdvisor:      boolPtr(false),
+							EnableGPUPowerManagement: boolPtr(true),
+							CapStepPercent:           int32Ptr(5),
+						},
+					},
+				},
+			},
+			want: &PowerManagementConfiguration{
+				DisablePowerAdvisor:      false,
+				DisablePowerCapping:      DefaultDisablePowerCapping,
+				PowerReductionRatio:      DefaultPowerReductionRatio,
+				EnableGPUPowerManagement: true,
+				CapStepPercent:           5,
 			},
 		},
 	}
@@ -109,6 +135,8 @@ func TestPowerManagementConfiguration_ApplyConfiguration(t *testing.T) {
 			assert.Equal(t, tt.want.DisablePowerAdvisor, c.DisablePowerAdvisor)
 			assert.Equal(t, tt.want.DisablePowerCapping, c.DisablePowerCapping)
 			assert.Equal(t, tt.want.PowerReductionRatio, c.PowerReductionRatio)
+			assert.Equal(t, tt.want.EnableGPUPowerManagement, c.EnableGPUPowerManagement)
+			assert.Equal(t, tt.want.CapStepPercent, c.CapStepPercent)
 		})
 	}
 }
@@ -119,4 +147,6 @@ func TestNewPowerManagementConfiguration(t *testing.T) {
 	assert.Equal(t, DefaultDisablePowerAdvisor, c.DisablePowerAdvisor)
 	assert.Equal(t, DefaultDisablePowerCapping, c.DisablePowerCapping)
 	assert.Equal(t, DefaultPowerReductionRatio, c.PowerReductionRatio)
+	assert.Equal(t, DefaultEnableGPUPowerManagement, c.EnableGPUPowerManagement)
+	assert.Equal(t, DefaultCapStepPercent, c.CapStepPercent)
 }

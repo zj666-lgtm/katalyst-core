@@ -19,6 +19,9 @@ package poweraware
 const (
 	DVFSIndicationPower   = "power"
 	DVFSIndicationCPUFreq = "cpufreq"
+
+	// DefaultAcceleratorNodeLabelKey is the node label whose value names the accelerator model, e.g. NVIDIA-H20
+	DefaultAcceleratorNodeLabelKey = "accelerator"
 )
 
 type PowerAwarePluginConfiguration struct {
@@ -27,9 +30,16 @@ type PowerAwarePluginConfiguration struct {
 	PowerCappingAdvisorSocketAbsPath string
 	AnnotationKeyPrefix              string
 	DVFSIndication                   string
+
+	// AcceleratorNodeLabelKey is the node label key that marks a node with accelerators (gpu, npu, xpu, etc.)
+	// once it has a value; cpu power management stays off such nodes, and gpu power management runs only on them.
+	// Empty takes no node as one with accelerators.
+	AcceleratorNodeLabelKey string
 }
 
 // NewPowerAwarePluginConfiguration creates a default config
 func NewPowerAwarePluginConfiguration() *PowerAwarePluginConfiguration {
-	return &PowerAwarePluginConfiguration{}
+	return &PowerAwarePluginConfiguration{
+		AcceleratorNodeLabelKey: DefaultAcceleratorNodeLabelKey,
+	}
 }

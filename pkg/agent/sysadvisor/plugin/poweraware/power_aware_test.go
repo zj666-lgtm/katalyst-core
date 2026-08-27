@@ -22,6 +22,10 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/pkg/errors"
+	v1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+
 	"github.com/kubewharf/katalyst-core/pkg/agent/sysadvisor/plugin/poweraware/advisor"
 	"github.com/kubewharf/katalyst-core/pkg/agent/sysadvisor/plugin/poweraware/advisor/action/strategy"
 	"github.com/kubewharf/katalyst-core/pkg/agent/sysadvisor/plugin/poweraware/advisor/action/strategy/assess"
@@ -43,6 +47,14 @@ import (
 
 type stubNodeFetcher struct {
 	node.NodeFetcher
+	nodeObj *v1.Node
+}
+
+func (s *stubNodeFetcher) GetNode(_ context.Context) (*v1.Node, error) {
+	if s.nodeObj == nil {
+		return nil, errors.New("no node")
+	}
+	return s.nodeObj, nil
 }
 
 func Test_powerAwarePlugin_Name(t *testing.T) {
@@ -243,14 +255,36 @@ func Test_powerAwarePlugin_Run(t *testing.T) {
 	}
 }
 
-func TestNewPowerAwarePlugin(t *testing.T) {
-	t.Parallel()
-	stubMetaServer := &metaserver.MetaServer{
+func newTestPluginConfiguration() *config.Configuration {
+	c := &config.Configuration{
+		GenericConfiguration: generic.NewGenericConfiguration(),
+		AgentConfiguration:   agentconf.NewAgentConfiguration(),
+	}
+	// Disable eviction server: unit tests have no valid socket path.
+	c.PowerAwarePluginConfiguration.DisablePowerPressureEvict = true
+	// Use a temp socket for the capper server.
+	tmpDir, err := os.MkdirTemp("", "pap-test-*")
+	if err == nil {
+		c.PowerAwarePluginConfiguration.PowerCappingAdvisorSocketAbsPath = filepath.Join(tmpDir, "capper.sock")
+	}
+	// Disable power capping via dynamic config.
+	conf := c.DynamicAgentConfiguration.GetDynamicConfiguration()
+	conf.DisablePowerCapping = true
+	c.DynamicAgentConfiguration.SetDynamicConfiguration(conf)
+	return c
+}
+
+func newStubMetaServer(nodeObj *v1.Node) *metaserver.MetaServer {
+	return &metaserver.MetaServer{
 		MetaAgent: &agent.MetaAgent{
-			NodeFetcher: &stubNodeFetcher{},
+			NodeFetcher: &stubNodeFetcher{nodeObj: nodeObj},
 		},
 		ConfigurationManager: &kcc.DummyConfigurationManager{},
 	}
+}
+
+func TestNewPowerAwarePlugin(t *testing.T) {
+	t.Parallel()
 	type args struct {
 		pluginName string
 		conf       *config.Configuration
@@ -263,30 +297,47 @@ func TestNewPowerAwarePlugin(t *testing.T) {
 		wantErr bool
 	}{
 		{
-			name: "happy path",
+			name: "node unknown starts as before",
+			args: args{
+				pluginName: "test",
+				conf:       newTestPluginConfiguration(),
+				metaServer: newStubMetaServer(nil),
+			},
+		},
+		{
+			name: "cpu node starts",
+			args: args{
+				pluginName: "test",
+				conf:       newTestPluginConfiguration(),
+				metaServer: newStubMetaServer(&v1.Node{ObjectMeta: metav1.ObjectMeta{
+					Labels: map[string]string{"nodeLevel": "ai"},
+				}}),
+			},
+		},
+		{
+			name: "accelerator node does not start",
+			args: args{
+				pluginName: "test",
+				conf:       newTestPluginConfiguration(),
+				metaServer: newStubMetaServer(&v1.Node{ObjectMeta: metav1.ObjectMeta{
+					Labels: map[string]string{poweraware.DefaultAcceleratorNodeLabelKey: "NVIDIA-H20"},
+				}}),
+			},
+			wantNil: true,
+		},
+		{
+			name: "accelerator node starts without the label key",
 			args: args{
 				pluginName: "test",
 				conf: func() *config.Configuration {
-					c := &config.Configuration{
-						GenericConfiguration: generic.NewGenericConfiguration(),
-						AgentConfiguration:   agentconf.NewAgentConfiguration(),
-					}
-					// Disable eviction server: unit tests have no valid socket path.
-					c.PowerAwarePluginConfiguration.DisablePowerPressureEvict = true
-					// Use a temp socket for the capper server.
-					tmpDir, err := os.MkdirTemp("", "pap-test-*")
-					if err == nil {
-						c.PowerAwarePluginConfiguration.PowerCappingAdvisorSocketAbsPath = filepath.Join(tmpDir, "capper.sock")
-					}
-					// Disable power capping via dynamic config.
-					conf := c.DynamicAgentConfiguration.GetDynamicConfiguration()
-					conf.DisablePowerCapping = true
-					c.DynamicAgentConfiguration.SetDynamicConfiguration(conf)
+					c := newTestPluginConfiguration()
+					c.PowerAwarePluginConfiguration.AcceleratorNodeLabelKey = ""
 					return c
 				}(),
-				metaServer: stubMetaServer,
+				metaServer: newStubMetaServer(&v1.Node{ObjectMeta: metav1.ObjectMeta{
+					Labels: map[string]string{poweraware.DefaultAcceleratorNodeLabelKey: "NVIDIA-H20"},
+				}}),
 			},
-			wantErr: false,
 		},
 	}
 	for _, tt := range tests {

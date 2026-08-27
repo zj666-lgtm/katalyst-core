@@ -154,6 +154,14 @@ const (
 	MetricScalingCPUFreqKHZ   = "scaling.cur.freq.khz"
 )
 
+// System GPU metrics, stored by gpu uuid
+const (
+	MetricGPUPowerUsedWatts  = "gpu.power.used.watts"
+	MetricGPUPowerLimitWatts = "gpu.power.limit.watts"
+	MetricGPUSMClockMHZ      = "gpu.sm.clock.mhz"
+	MetricGPUUtilPercent     = "gpu.util.percent"
+)
+
 // memory bandwidth metrics
 const (
 	MetricRealtimeMB = "realtime.mb"

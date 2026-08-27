@@ -230,6 +230,35 @@ func Test_powerAwareAdvisor_run_resetsFreqCapWhenDisabled(t *testing.T) {
 	}
 }
 
+func Test_powerAwareAdvisor_run_ignoresGPUPowerManagementSwitch(t *testing.T) {
+	t.Parallel()
+
+	// the cpu advisor never starts on nodes with accelerators, so the gpu switch does not concern it
+	dynamicConf := dynamic.NewDynamicAgentConfiguration()
+	conf := dynamicConf.GetDynamicConfiguration()
+	conf.DisablePowerAdvisor = false
+	conf.DisablePowerCapping = false
+	conf.EnableGPUPowerManagement = true
+	dynamicConf.SetDynamicConfiguration(conf)
+
+	depSpecFetcher := &dummySpecFetcher{}
+	depPowerReader := &dummyPowerReader{}
+	depReconciler := &dummyPowerReconciler{}
+	advisor := powerAwareAdvisor{
+		dynamicConf: dynamicConf,
+		emitter:     metricspool.DummyMetricsEmitterPool{}.GetDefaultMetricsEmitter(),
+		specFetcher: depSpecFetcher,
+		powerReader: depPowerReader,
+		reconciler:  depReconciler,
+	}
+
+	advisor.run(context.WithValue(context.TODO(), ctxKeyTest, "run_normal"))
+
+	if !depSpecFetcher.called || !depPowerReader.calledGet || !depReconciler.called {
+		t.Error("expected cpu advisor to run regardless of the gpu power management switch")
+	}
+}
+
 func Test_powerAwareAdvisor_run_return_on_None_alert(t *testing.T) {
 	t.Parallel()
 	depSpecFetcher := dummySpecFetcher{}

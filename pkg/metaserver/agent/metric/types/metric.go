@@ -76,6 +76,10 @@ type MetricsReader interface {
 	GetNetworkMetric(networkName string, metricName string) (metric.MetricData, error)
 	// GetCPUMetric get metric of cpu.
 	GetCPUMetric(coreID int, metricName string) (metric.MetricData, error)
+	// GetGPUMetric get metric of gpu.
+	GetGPUMetric(gpuUUID string, metricName string) (metric.MetricData, error)
+	// GetGPUMetrics get the metric of all gpus having it, by gpu uuid; a gpu with the metric expired is left out.
+	GetGPUMetrics(metricName string) map[string]metric.MetricData
 	// GetContainerMetric get metric of container.
 	GetContainerMetric(podUID, containerName, metricName string) (metric.MetricData, error)
 	// GetContainerNumaMetric get metric of container per numa.
