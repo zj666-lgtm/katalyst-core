@@ -31,4 +31,6 @@ const (
 	ResctrlObsoleteSharedSubgroupPrefix = "shared-"
 
 	DefaultResctrlRootDir = "/sys/fs/resctrl"
+	// RoleGroupPrefix reserves CTRL_MON directories managed by the node-local role API.
+	RoleGroupPrefix = "katalyst-role."
 )

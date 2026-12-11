@@ -30,6 +30,7 @@ import (
 	"k8s.io/apimachinery/pkg/util/wait"
 
 	"github.com/kubewharf/katalyst-core/pkg/config/agent/qrm"
+	"github.com/kubewharf/katalyst-core/pkg/consts"
 	"github.com/kubewharf/katalyst-core/pkg/util/general"
 )
 
@@ -196,7 +197,7 @@ func walkMonGroupsDirs(root string, skipClosIDs sets.String, walkMonGroupsFunc f
 			continue
 		}
 		closID := subdir.Name()
-		if skipClosIDs != nil && skipClosIDs.Has(closID) {
+		if strings.HasPrefix(closID, consts.RoleGroupPrefix) || (skipClosIDs != nil && skipClosIDs.Has(closID)) {
 			continue
 		}
 		monGroupPath := filepath.Join(root, closID, MonGroupsDir)

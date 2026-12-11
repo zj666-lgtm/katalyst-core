@@ -168,9 +168,14 @@ func TestManagerImpl_Cleanup(t *testing.T) {
 	err = os.WriteFile(filepath.Join(tmpDir, "shared-empty", tasks), []byte(""), 0o644)
 	assert.NoError(t, err)
 
+	// CPU-only groups managed by NodeAction have empty tasks and mon_groups.
+	rolePath := filepath.Join(tmpDir, "katalyst-role.p1.worker")
+	assert.NoError(t, os.Mkdir(rolePath, 0755))
 	// Run Cleanup
 	activeUIDs := sets.NewString(activePod)
 	err = m.Cleanup(activeUIDs)
+	assert.NoError(t, err)
+	_, err = os.Stat(rolePath)
 	assert.NoError(t, err)
 
 	// Verify

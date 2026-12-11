@@ -25,7 +25,21 @@ import (
 	"k8s.io/apimachinery/pkg/util/sets"
 
 	"github.com/kubewharf/katalyst-core/pkg/agent/qrm-plugins/mb/plan"
+	"github.com/kubewharf/katalyst-core/pkg/consts"
 )
+
+func TestRoleGroupSurvivesMBResetAndAllocate(t *testing.T) {
+	r := &resctrlAllocator{fs: afero.NewMemMapFs()}
+	group := consts.RoleGroupPrefix + "p1.worker"
+	file := consts.DefaultResctrlRootDir + "/" + group + "/schemata"
+	assert.NoError(t, afero.WriteFile(r.fs, file, []byte("MB:1=45\n"), 0644))
+	assert.NoError(t, afero.WriteFile(r.fs, consts.DefaultResctrlRootDir+"/schemata", nil, 0644))
+	assert.NoError(t, r.Reset(context.Background(), sets.NewInt(1)))
+	assert.NoError(t, r.Allocate(context.Background(), &plan.MBPlan{MBGroups: map[string]plan.GroupCCDPlan{group: {1: 4500}}}))
+	got, err := afero.ReadFile(r.fs, file)
+	assert.NoError(t, err)
+	assert.Equal(t, "MB:1=45\n", string(got))
+}
 
 func Test_isValidPath(t *testing.T) {
 	t.Parallel()
